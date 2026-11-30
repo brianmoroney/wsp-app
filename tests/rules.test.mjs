@@ -62,6 +62,14 @@ await t('ranger adds evidence', assertSucceeds(updateDoc(doc(clay,'rangers_incid
 await t('evidence cannot be removed', assertFails(updateDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),{media:[]})));
 await t('history cannot be erased', assertFails(updateDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),{statusHistory:[]})));
 await t('reporter cannot be rewritten', assertFails(updateDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),{reportedBy:{uid:'own'}})));
+await setDoc(doc(owner,'rangers_invites/pat@x.com'),{email:'pat@x.com',memberStatus:'active',isRangerAdmin:false});
+const pat=ctx('pat','pat@x.com');
+await setDoc(doc(pat,'rangers_roster/pat'),mk('pat@x.com'));
+await t('ranger claims an incident', assertSucceeds(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{status:'assigned',statusHistory:[{status:'pending'},{status:'assigned'}]})));
+await t('ranger cannot mark notice sent', assertFails(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{status:'notice_sent',statusHistory:[{},{},{}]})));
+await t('ranger cannot log a challenge', assertFails(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{status:'challenged',statusHistory:[{},{},{}]})));
+await t('admin marks notice sent', assertSucceeds(updateDoc(doc(owner,'rangers_incidents/WSP-GC-2026-0100'),{status:'notice_sent',statusHistory:[{},{},{}]})));
+await t('ranger adds a note without changing status', assertSucceeds(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{statusHistory:[{},{},{},{}]})));
 await t('admin revokes clay', assertSucceeds(deleteDoc(doc(owner,'rangers_roster/clay'))));
 await t('revoked clay cannot list', assertFails(getDocs(collection(clay,'rangers_roster'))));
 await t('signed-in user can still queue mail (existing rule)', assertSucceeds(addDoc(collection(owner,'mail'),{to:'a@x.com',message:{subject:'s',html:'h'}})));

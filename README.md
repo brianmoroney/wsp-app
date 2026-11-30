@@ -59,7 +59,7 @@ user base, one set of rules.
 ## Rangers milestones
 1. Shell, sign-in, roster, on-line Board, Users admin panel  (built)
 2. Report flow with photos and video, incident numbering, Incidents list and read-only detail  (built)
-3. Incident lifecycle screens
+3. Incident lifecycle: assign, investigate, notice, challenge, complete, notes  (built)
 4. Alerts (email + Brevo text) with tap-to-claim links
 5. Investigation evidence and plate reading from video
 6. Import of past incidents, then the acceptance checklist in `docs/WSP_Rangers_v2_Spec.md`

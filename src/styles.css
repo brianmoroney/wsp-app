@@ -138,3 +138,6 @@ dl.card { margin-top: 12px; display: grid; gap: 10px; }
 .timeline { list-style: none; border-left: 3px solid var(--line); margin-left: 6px; padding-left: 14px; display: grid; gap: 10px; }
 .timeline strong, .timeline span { display: block; }
 .timeline span { font-size: .88rem; color: var(--ink-soft); }
+
+.actions { margin: 12px 0 4px; }
+.modal fieldset { margin-top: 4px; }

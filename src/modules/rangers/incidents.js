@@ -1,9 +1,11 @@
-// Incidents tab: the list, and a read-only view of one incident with its photos and history.
-// Assigning, status changes and notices arrive with the lifecycle milestone.
-import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+// Incidents tab: the list, and one incident with its photos, history and the actions that move
+// it through its lifecycle (who may do what is in lifecycle-rules.js).
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../../firebase.js';
-import { esc, friendlyError, prettyPhone, since, toast } from '../../ui.js';
+import { esc, formModal, friendlyError, prettyPhone, since, toast } from '../../ui.js';
 import { RESOURCES, STATUSES, TYPES, VIA } from './constants.js';
+import { applyAction } from './lifecycle.js';
+import { ACTIONS, actionsFor, NOTICE_PATHS } from './lifecycle-rules.js';
 import { mediaUrl, uploadMedia } from './media.js';
 
 const when = (ts) =>
@@ -91,6 +93,15 @@ export function mountIncidents(el, { user, access, rest }) {
           <i class="badge ${inc.status === 'complete' ? 'ok' : 'warn'}">${esc(STATUSES[inc.status] || inc.status)}</i>
           <i class="badge">${esc(inc.assignedTo?.displayName || 'Unassigned')}</i>
         </span>
+        <div class="row actions">
+          ${actionsFor(inc, user.uid, access.isAdmin)
+            .map((a, n) => {
+              const label = a === 'assign' && inc.assignedTo ? 'Reassign…' : ACTIONS[a].label;
+              const quiet = a === 'note' || a === 'setStatus' || a === 'assign' || a === 'closeNoNotice' || n > 0;
+              return `<button class="btn ${quiet ? 'ghost' : 'primary'}" data-action="${a}">${esc(label)}</button>`;
+            })
+            .join('')}
+        </div>
         <dl class="card">
           ${row('Where', (RESOURCES[inc.resource] || inc.resource) + (inc.locationDetail ? ' · ' + inc.locationDetail : ''))}
           ${row('What', TYPES[inc.type] || inc.type)}
@@ -100,6 +111,9 @@ export function mountIncidents(el, { user, access, rest }) {
           ${row('Caller', [inc.callerName, prettyPhone(inc.callerPhone)].filter(Boolean).join(' · '))}
           ${row('Description', inc.description)}
           ${v ? row('Vehicle', [v.plate && `${v.plate} (${v.state || '?'})`, v.color, v.make, v.model].filter(Boolean).join(' · ')) : ''}
+          ${inc.noticeSentAt ? row('Notice', `${NOTICE_PATHS[inc.noticePath] || inc.noticePath} · ${when(inc.noticeSentAt)}`) : ''}
+          ${inc.challenge ? row('Challenge', inc.challenge.summary + (inc.challenge.resolvedAt ? `\nOutcome: ${inc.challenge.outcome}` : '')) : ''}
+          ${inc.resolutionNotes ? row('Resolution', inc.resolutionNotes) : ''}
         </dl>
 
         <h2>Photos and video</h2>
@@ -129,13 +143,81 @@ export function mountIncidents(el, { user, access, rest }) {
         <ol class="timeline">
           ${(inc.statusHistory || [])
             .map(
-              (h) => `<li><strong>${esc(STATUSES[h.status] || h.status)}</strong>
+              (h) => `<li><strong>${h.kind === 'note' ? 'Note' : esc(STATUSES[h.status] || h.status)}</strong>
                 <span>${esc(h.by?.displayName || '')} · ${esc(when(h.at))}${h.note ? ' · ' + esc(h.note) : ''}</span></li>`,
             )
             .join('')}
         </ol>`;
       el.querySelector('#more')?.addEventListener('change', addMore);
+      el.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => act(b.dataset.action)));
     };
+
+    const noteField = (label, required) =>
+      `<label>${esc(label)}<textarea name="note" rows="3" ${required ? 'required' : ''}></textarea></label>`;
+
+    // Collects whatever the action needs, then applies it.
+    async function act(action) {
+      let payload = {};
+      if (action === 'assign') {
+        let roster;
+        try {
+          roster = (await getDocs(collection(db, 'rangers_roster'))).docs
+            .map((d) => ({ uid: d.id, ...d.data() }))
+            .filter((m) => m.memberStatus === 'active')
+            .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+        } catch (e) {
+          return toast(friendlyError(e), true);
+        }
+        const f = await formModal({
+          title: `Assign ${id}`,
+          fields: `<label>Ranger<select name="uid" required>${roster
+            .map((m) => `<option value="${esc(m.uid)}" ${m.uid === inc.assignedTo?.uid ? 'selected' : ''}>${esc(m.displayName || m.email)}${m.presence === 'online' ? ' (on-line)' : ''}</option>`)
+            .join('')}</select></label>`,
+          submitLabel: 'Assign',
+        });
+        if (!f) return;
+        const m = roster.find((x) => x.uid === f.get('uid'));
+        payload = { uid: m.uid, displayName: m.displayName || m.email };
+      } else if (action === 'notice') {
+        const f = await formModal({
+          title: 'Mark notice sent',
+          fields: `<fieldset><legend>How the cost is being pursued</legend><div class="chips">${Object.entries(NOTICE_PATHS)
+            .map(([v, l]) => `<label class="chip"><input type="radio" name="noticePath" value="${v}" required><span>${esc(l)}</span></label>`)
+            .join('')}</div></fieldset>${noteField('Note (optional)', false)}`,
+          submitLabel: 'Mark notice sent',
+        });
+        if (!f) return;
+        payload = { noticePath: f.get('noticePath'), note: f.get('note') };
+      } else if (action === 'setStatus') {
+        const f = await formModal({
+          title: 'Change status',
+          fields: `<p class="fine">For corrections. The change and your reason go into the history.</p>
+            <label>New status<select name="status">${Object.entries(STATUSES)
+              .filter(([s]) => s !== inc.status)
+              .map(([s, l]) => `<option value="${s}">${esc(l)}</option>`)
+              .join('')}</select></label>${noteField('Reason', true)}`,
+          submitLabel: 'Change status',
+        });
+        if (!f) return;
+        payload = { status: f.get('status'), note: f.get('note') };
+      } else if (action !== 'claim') {
+        const ask = {
+          investigate: ['Start investigating', 'Note (optional)', false],
+          closeNoNotice: ['Close without a notice', 'Why no notice is being sent', true],
+          challenge: ['Log challenge', 'What is being challenged, and by whom', true],
+          complete: ['Complete this incident', inc.challenge ? 'Outcome of the challenge' : 'How it was resolved', true],
+          note: ['Add note', 'Note', true],
+        }[action];
+        const f = await formModal({ title: ask[0], fields: noteField(ask[1], ask[2]), submitLabel: ask[0] });
+        if (!f) return;
+        payload = { note: f.get('note') };
+      }
+      try {
+        await applyAction(id, action, me, payload);
+      } catch (e) {
+        toast(friendlyError(e), true);
+      }
+    }
 
     const loadUrls = () =>
       (inc.media || [])
