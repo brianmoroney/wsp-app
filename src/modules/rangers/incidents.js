@@ -4,6 +4,7 @@ import { collection, doc, getDocs, limit, onSnapshot, orderBy, query } from 'fir
 import { db } from '../../firebase.js';
 import { esc, formModal, friendlyError, prettyPhone, since, toast } from '../../ui.js';
 import { RESOURCES, STATUSES, TYPES, VIA } from './constants.js';
+import { createNotice, detailRows, editDetails, openNotice, openReport } from './documents.js';
 import { applyAction } from './lifecycle.js';
 import { ACTIONS, actionsFor, NOTICE_PATHS } from './lifecycle-rules.js';
 import { mediaUrl, uploadMedia } from './media.js';
@@ -102,6 +103,11 @@ export function mountIncidents(el, { user, access, rest }) {
             })
             .join('')}
         </div>
+        <div class="row actions">
+          <button class="btn ghost" data-doc="details">Edit details</button>
+          <button class="btn ghost" data-doc="report">Incident report</button>
+          ${access.isAdmin ? '<button class="btn ghost" data-doc="notice">Create notice</button>' : ''}
+        </div>
         <dl class="card">
           ${row('Where', (RESOURCES[inc.resource] || inc.resource) + (inc.locationDetail ? ' · ' + inc.locationDetail : ''))}
           ${row('What', TYPES[inc.type] || inc.type)}
@@ -111,10 +117,24 @@ export function mountIncidents(el, { user, access, rest }) {
           ${row('Caller', [inc.callerName, prettyPhone(inc.callerPhone)].filter(Boolean).join(' · '))}
           ${row('Description', inc.description)}
           ${v ? row('Vehicle', [v.plate && `${v.plate} (${v.state || '?'})`, v.color, v.make, v.model].filter(Boolean).join(' · ')) : ''}
+          ${detailRows(inc).map(([l, val]) => row(l, val)).join('')}
           ${inc.noticeSentAt ? row('Notice', `${NOTICE_PATHS[inc.noticePath] || inc.noticePath} · ${when(inc.noticeSentAt)}`) : ''}
           ${inc.challenge ? row('Challenge', inc.challenge.summary + (inc.challenge.resolvedAt ? `\nOutcome: ${inc.challenge.outcome}` : '')) : ''}
           ${inc.resolutionNotes ? row('Resolution', inc.resolutionNotes) : ''}
         </dl>
+
+        ${
+          (inc.notices || []).length
+            ? `<h2>Notices</h2><div class="list">${inc.notices
+                .map(
+                  (n, i) => `<button class="card incident" data-notice="${i}">
+                    <strong>${esc(n.title)}</strong>
+                    <span>${esc(NOTICE_PATHS[n.type] || n.type)} · created ${esc(when(n.createdAt))} by ${esc(n.by?.displayName || '')} · respond by ${esc(n.dueDate)}</span>
+                  </button>`,
+                )
+                .join('')}</div>`
+            : ''
+        }
 
         <h2>Photos and video</h2>
         <div class="gallery">
@@ -150,6 +170,14 @@ export function mountIncidents(el, { user, access, rest }) {
         </ol>`;
       el.querySelector('#more')?.addEventListener('change', addMore);
       el.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => act(b.dataset.action)));
+      el.querySelectorAll('[data-doc]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (b.dataset.doc === 'details') editDetails(inc, me);
+          if (b.dataset.doc === 'report') openReport(inc, me);
+          if (b.dataset.doc === 'notice') createNotice(inc, { ...me, isAdmin: access.isAdmin });
+        }),
+      );
+      el.querySelectorAll('[data-notice]').forEach((b) => b.addEventListener('click', () => openNotice(inc, inc.notices[+b.dataset.notice])));
     };
 
     const noteField = (label, required) =>
