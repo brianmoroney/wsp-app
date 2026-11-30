@@ -4,6 +4,11 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Netlify's secret scanner blocks deploys when it sees anything shaped like an API key.
+  # The Firebase web key in src/firebase.js is a public identifier, not a secret (every
+  # Firebase web app ships it to the browser; firestore.rules is what protects the data).
+  # This tells the scanner to allow that one value. Scanning stays on for everything else.
+  SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES = "AIzaSyB-kJLGk0Q5jNgcRhAMnUXqfQqKh5Snwxs"
 
 # index.html must never be cached, so a new deploy is picked up on the next open.
 [[headers]]
