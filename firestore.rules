@@ -190,7 +190,11 @@ service cloud.firestore {
       allow update: if (isRanger() || isRangerAdmin())
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['incidentId','series','reportedBy','createdAt'])
         && request.resource.data.statusHistory.size() >= resource.data.statusHistory.size()
-        && request.resource.data.media.size() >= resource.data.media.size();
+        && request.resource.data.media.size() >= resource.data.media.size()
+        // Notices and challenges are board actions: only a Rangers admin may move an incident there
+        && (request.resource.data.status == resource.data.status
+            || isRangerAdmin()
+            || request.resource.data.status in ['assigned', 'investigating', 'complete']);
       allow delete: if isRangerAdmin();
     }
     // One counter per series (GC, RD, RL) holding the next number to issue. Numbering starts

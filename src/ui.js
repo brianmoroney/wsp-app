@@ -85,3 +85,25 @@ export function friendlyError(e) {
   if (code === 'auth/too-many-requests') return 'Too many attempts. Wait a few minutes and try again.';
   return e?.message || 'Something went wrong.';
 }
+
+// A modal with a form. `fields` is the form's inner HTML. Resolves to the FormData, or null if cancelled.
+export function formModal({ title, fields, submitLabel = 'Save', danger = false }) {
+  return new Promise((resolve) => {
+    const d = openModal(`
+      <h2>${esc(title)}</h2>
+      <form>
+        ${fields}
+        <div class="row end">
+          <button class="btn ghost" type="button" data-close>Cancel</button>
+          <button class="btn ${danger ? 'danger' : 'primary'}" type="submit">${esc(submitLabel)}</button>
+        </div>
+      </form>`);
+    let result = null;
+    d.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      result = new FormData(e.target);
+      d.close();
+    });
+    d.addEventListener('close', () => resolve(result));
+  });
+}

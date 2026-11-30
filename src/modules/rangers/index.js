@@ -6,12 +6,16 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  limit,
   onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import { APP_URL, db } from '../../firebase.js';
+import { RESOURCES, TYPES } from './constants.js';
 import { mountIncidents } from './incidents.js';
 import { mountReport } from './report.js';
 import { confirmModal, esc, friendlyError, normEmail, openModal, prettyPhone, since, toast, toE164 } from '../../ui.js';
@@ -29,6 +33,7 @@ export function mount(el, ctx) {
 
   let members = [];
   let invites = [];
+  let openIncidents = [];
   const stop = [];
 
   const render = () => (tab === 'users' && access.isAdmin ? renderUsers() : renderBoard());
@@ -48,6 +53,14 @@ export function mount(el, ctx) {
       onSnapshot(collection(db, 'rangers_invites'), (s) => {
         invites = s.docs.map((d) => ({ id: d.id, ...d.data() }));
         if (tab === 'users') render();
+      }),
+    );
+  }
+  if (tab !== 'users') {
+    stop.push(
+      onSnapshot(query(collection(db, 'rangers_incidents'), orderBy('createdAt', 'desc'), limit(300)), (s) => {
+        openIncidents = s.docs.map((d) => d.data()).filter((i) => i.status !== 'complete');
+        render();
       }),
     );
   }
@@ -84,6 +97,28 @@ export function mount(el, ctx) {
               : `<div class="ptile ${on ? 'on' : ''}">${inner}</div>`;
           })
           .join('')}
+      </div>
+      ${incidentList('Unassigned', openIncidents.filter((i) => i.status === 'pending'), 'Nothing waiting.')}
+      ${incidentList('My open incidents', openIncidents.filter((i) => i.assignedTo?.uid === user.uid), 'None assigned to you.')}`;
+  }
+
+  function incidentList(title, items, empty) {
+    return `
+      <h2>${esc(title)}${items.length ? ` (${items.length})` : ''}</h2>
+      <div class="list">
+        ${
+          items.length
+            ? items
+                .map(
+                  (i) => `
+            <a class="card incident" href="#/rangers/incidents/${encodeURIComponent(i.incidentId)}">
+              <strong>${esc(i.incidentId)}</strong>
+              <span>${esc(RESOURCES[i.resource] || i.resource)} · ${esc(TYPES[i.type] || i.type)} · ${esc(since(i.createdAt))}</span>
+            </a>`,
+                )
+                .join('')
+            : `<p class="fine">${esc(empty)}</p>`
+        }
       </div>`;
   }
 
