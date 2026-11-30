@@ -44,6 +44,24 @@ await t('promoted clay cannot write access doc', assertFails(setDoc(doc(clay,'ra
 const held=ctx('held','held@x.com');
 await t('held admin cannot list roster', assertFails(getDocs(collection(held,'rangers_roster'))));
 await t('held admin cannot invite', assertFails(setDoc(doc(held,'rangers_invites/q@x.com'),{email:'q@x.com'})));
+// ---- incidents and numbering (clay is an active Ranger and, by now, an admin) ----
+const inc=(id,uid,extra={})=>({incidentId:id,series:'GC',status:'pending',statusHistory:[{status:'pending'}],media:[],reportedBy:{uid,displayName:'N'},createdAt:new Date(),...extra});
+await t('stranger cannot read incidents', assertFails(getDocs(collection(stranger,'rangers_incidents'))));
+await t('stranger cannot file a report', assertFails(setDoc(doc(stranger,'rangers_incidents/WSP-GC-2026-0100'),inc('WSP-GC-2026-0100','str'))));
+await t('counter cannot start anywhere but 101', assertFails(setDoc(doc(clay,'rangers_counters/GC'),{next:5})));
+await t('counter rejects unknown series', assertFails(setDoc(doc(clay,'rangers_counters/ZZ'),{next:101})));
+{ const b=writeBatch(clay); b.set(doc(clay,'rangers_counters/GC'),{next:101}); b.set(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),inc('WSP-GC-2026-0100','clay'));
+  await t('ranger files first report + starts counter', assertSucceeds(b.commit())); }
+await t('counter cannot skip', assertFails(setDoc(doc(clay,'rangers_counters/GC'),{next:150})));
+await t('counter cannot go back', assertFails(setDoc(doc(clay,'rangers_counters/GC'),{next:100})));
+await t('counter goes up by one', assertSucceeds(setDoc(doc(clay,'rangers_counters/GC'),{next:102})));
+await t('cannot report as someone else', assertFails(setDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0101'),inc('WSP-GC-2026-0101','own'))));
+await t('cannot file with mismatched number', assertFails(setDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0101'),inc('WSP-GC-2026-0999','clay'))));
+await t('cannot file already complete', assertFails(setDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0101'),inc('WSP-GC-2026-0101','clay',{status:'complete'}))));
+await t('ranger adds evidence', assertSucceeds(updateDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),{media:[{path:'p'}]})));
+await t('evidence cannot be removed', assertFails(updateDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),{media:[]})));
+await t('history cannot be erased', assertFails(updateDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),{statusHistory:[]})));
+await t('reporter cannot be rewritten', assertFails(updateDoc(doc(clay,'rangers_incidents/WSP-GC-2026-0100'),{reportedBy:{uid:'own'}})));
 await t('admin revokes clay', assertSucceeds(deleteDoc(doc(owner,'rangers_roster/clay'))));
 await t('revoked clay cannot list', assertFails(getDocs(collection(clay,'rangers_roster'))));
 await t('signed-in user can still queue mail (existing rule)', assertSucceeds(addDoc(collection(owner,'mail'),{to:'a@x.com',message:{subject:'s',html:'h'}})));

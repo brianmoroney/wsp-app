@@ -4,6 +4,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
 export const app = initializeApp({
   apiKey: 'AIzaSyB-kJLGk0Q5jNgcRhAMnUXqfQqKh5Snwxs',
@@ -16,5 +17,6 @@ export const app = initializeApp({
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const storage = getStorage(app);
 
 export const APP_URL = 'https://app.wsphoa.com';

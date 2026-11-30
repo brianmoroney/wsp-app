@@ -40,16 +40,16 @@ async function loadAccess() {
   );
 }
 
-// Addresses look like  #/rangers/board
+// Addresses look like  #/rangers/board  or  #/rangers/incidents/WSP-GC-2026-0100
 function route() {
   if (unmount) {
     unmount();
     unmount = null;
   }
   if (!user) return renderSignIn();
-  const [, modId, tab] = location.hash.split('/');
+  const [, modId, tab, ...rest] = location.hash.split('/');
   const mod = MODULES.find((m) => m.id === modId);
-  if (mod && access[mod.id]?.state === 'ok') return renderModule(mod, tab);
+  if (mod && access[mod.id]?.state === 'ok') return renderModule(mod, tab, rest);
   renderHome();
 }
 
@@ -225,7 +225,7 @@ function wireSignOut() {
 
 /* ---------- Module frame ---------- */
 
-async function renderModule(mod, tabId) {
+async function renderModule(mod, tabId, rest = []) {
   const a = access[mod.id];
   const tabs = mod.tabs(a);
   const tab = tabs.find((t) => t.id === tabId) || tabs[0];
@@ -247,7 +247,7 @@ async function renderModule(mod, tabId) {
   try {
     const { mount: mountModule } = await mod.load();
     if (!mount.isConnected) return; // the person moved on while the module was downloading
-    unmount = mountModule(mount, { user, access: a, tab: tab.id });
+    unmount = mountModule(mount, { user, access: a, tab: tab.id, rest });
   } catch (e) {
     mount.innerHTML = `<div class="card notice bad"><strong>Could not open ${esc(mod.name)}</strong><p>${esc(friendlyError(e))}</p></div>`;
   }

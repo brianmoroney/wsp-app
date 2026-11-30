@@ -14,9 +14,10 @@ user base, one set of rules.
 |---|---|---|
 | `index.html`, `src/` | The app. `src/main.js` is the shell (sign-in, home, tabs); each tool is a folder under `src/modules/` | Netlify, automatically on commit to `main` |
 | `firestore.rules` | Database security rules for ALL WSP apps: CANONICAL | Manually: paste the whole file into Firebase console -> Firestore -> Rules -> Publish |
-| `storage.rules` | Storage security rules | Manually: Firebase console -> Storage -> Rules |
+| `storage.rules` | Storage security rules for ALL WSP apps: CANONICAL | Manually: paste the whole file into Firebase console -> Storage -> Rules -> Publish. The first publish asks to let Storage read Firestore; accept it |
 | `netlify.toml` | Build settings (Netlify reads this; nothing to configure by hand) | Netlify |
-| `tests/rules.test.mjs` | Checks for the Rangers rules | Run by hand, see below |
+| `tests/rules.test.mjs` | Checks for the Rangers database rules | Run by hand, see below |
+| `tests/numbering.test.mjs` | Checks for incident numbering | `node tests/numbering.test.mjs` |
 | `docs/` | Build specs | Reference |
 
 ## Rules protocol (same as wsp-rvlot, now owned here)
@@ -51,12 +52,13 @@ user base, one set of rules.
 - Order: shell + Rangers first, Compliance after.
 - Text alerts go through Brevo (already used for email), not Twilio. Toll-free registration is
   in progress; email alerts work in the meantime.
-- Incident numbering in this platform starts at 100.
+- Incident numbering in this platform starts at 100, for every series: `WSP-GC-` gate damage, `WSP-RD-` damage to other resources, `WSP-RL-` Ranger log. The series is chosen from where and what was reported.
+- Plate reading from a photo is not in the report flow yet; plates are typed. It arrives with milestone 5.
 - Roster seed: Brian Moroney, Randy Marks, Kristine Rector, Patricia Barrette, Clay Bloxom.
 
 ## Rangers milestones
-1. Shell, sign-in, roster, on-line Board, Users admin panel  <- this is what is built
-2. Report flow and incident numbering
+1. Shell, sign-in, roster, on-line Board, Users admin panel  (built)
+2. Report flow with photos and video, incident numbering, Incidents list and read-only detail  (built)
 3. Incident lifecycle screens
 4. Alerts (email + Brevo text) with tap-to-claim links
 5. Investigation evidence and plate reading from video

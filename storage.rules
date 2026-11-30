@@ -1,15 +1,33 @@
-// CANONICAL COPY — NOT YET VERIFIED AGAINST CONSOLE.
-// Action: Firebase console -> Storage -> Rules: copy what is live and
-// reconcile with this file, then commit the true version. The rvlot
-// section below is authoritative; parking-app paths may exist above it.
+// CANONICAL COPY for the whole wsp-parking project. Matches the console as of Nov 30, 2026,
+// plus the Rangers section. Paste the whole file: Firebase console -> Storage -> Rules -> Publish.
+// The first publish asks to let Storage read Firestore (needed for the Rangers check). Accept it.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // RV Lot uploads: each user writes only their own folder; any
-    // signed-in user (admins, auditors, occupants) can read.
+
+    // Parking app — violation photos
+    match /violations/{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+
+    // RV lot — registrations, asset photos, audit photos
     match /rvlot/{uid}/{file} {
       allow write: if request.auth != null && request.auth.uid == uid;
       allow read: if request.auth != null;
+    }
+
+    // Rangers — incident photos and video. Active Rangers only.
+    // Files can be added but never replaced or deleted: they are the evidence record.
+    function isRanger() {
+      return request.auth != null &&
+        firestore.exists(/databases/(default)/documents/rangers_roster/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/rangers_roster/$(request.auth.uid)).data.memberStatus == 'active';
+    }
+    match /rangers/incidents/{incidentId}/{file} {
+      allow read: if isRanger();
+      allow create: if isRanger()
+        && request.resource.size < 1024 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('video/.*'));
     }
   }
 }

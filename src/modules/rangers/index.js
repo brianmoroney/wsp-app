@@ -1,5 +1,5 @@
-// Rangers module, milestone 1: the on-line Board and the Users admin panel.
-// Incident reporting, the lifecycle screens and alerts arrive in later milestones (see docs/).
+// Rangers module. This file holds the on-line Board and the Users admin panel, and hands the
+// Report and Incidents tabs to their own files.
 import {
   addDoc,
   collection,
@@ -12,6 +12,8 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { APP_URL, db } from '../../firebase.js';
+import { mountIncidents } from './incidents.js';
+import { mountReport } from './report.js';
 import { confirmModal, esc, friendlyError, normEmail, openModal, prettyPhone, since, toast, toE164 } from '../../ui.js';
 
 const invitedLabel = (ts) => {
@@ -20,7 +22,11 @@ const invitedLabel = (ts) => {
 };
 const STATUS_LABEL = { active: 'Active', hold: 'On hold', deactivated: 'Deactivated' };
 
-export function mount(el, { user, access, tab }) {
+export function mount(el, ctx) {
+  const { user, access, tab } = ctx;
+  if (tab === 'report') return mountReport(el, ctx);
+  if (tab === 'incidents') return mountIncidents(el, ctx);
+
   let members = [];
   let invites = [];
   const stop = [];
