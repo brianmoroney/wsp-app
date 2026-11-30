@@ -1,0 +1,15 @@
+// CANONICAL COPY — NOT YET VERIFIED AGAINST CONSOLE.
+// Action: Firebase console -> Storage -> Rules: copy what is live and
+// reconcile with this file, then commit the true version. The rvlot
+// section below is authoritative; parking-app paths may exist above it.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // RV Lot uploads: each user writes only their own folder; any
+    // signed-in user (admins, auditors, occupants) can read.
+    match /rvlot/{uid}/{file} {
+      allow write: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null;
+    }
+  }
+}
