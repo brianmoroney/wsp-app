@@ -70,6 +70,12 @@ await t('ranger cannot mark notice sent', assertFails(updateDoc(doc(pat,'rangers
 await t('ranger cannot log a challenge', assertFails(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{status:'challenged',statusHistory:[{},{},{}]})));
 await t('admin marks notice sent', assertSucceeds(updateDoc(doc(owner,'rangers_incidents/WSP-GC-2026-0100'),{status:'notice_sent',statusHistory:[{},{},{}]})));
 await t('ranger adds a note without changing status', assertSucceeds(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{statusHistory:[{},{},{},{}]})));
+await t('ranger adds a police report number', assertSucceeds(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{police:{reportNumber:'26-1'}})));
+await t('ranger cannot create a notice', assertFails(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{notices:[{type:'third_party'}]})));
+await t('admin creates a notice', assertSucceeds(updateDoc(doc(owner,'rangers_incidents/WSP-GC-2026-0100'),{notices:[{type:'third_party'}]})));
+await t('ranger can still add a note after a notice exists', assertSucceeds(updateDoc(doc(pat,'rangers_incidents/WSP-GC-2026-0100'),{statusHistory:[{},{},{},{},{}]})));
+await t('ranger cannot change notice wording', assertFails(setDoc(doc(pat,'rangers_config/notices'),{third_party:{body:'x'}})));
+await t('admin changes notice wording', assertSucceeds(setDoc(doc(owner,'rangers_config/notices'),{third_party:{body:'x'}})));
 await t('admin revokes clay', assertSucceeds(deleteDoc(doc(owner,'rangers_roster/clay'))));
 await t('revoked clay cannot list', assertFails(getDocs(collection(clay,'rangers_roster'))));
 await t('signed-in user can still queue mail (existing rule)', assertSucceeds(addDoc(collection(owner,'mail'),{to:'a@x.com',message:{subject:'s',html:'h'}})));
