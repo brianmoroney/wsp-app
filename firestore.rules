@@ -176,5 +176,33 @@ service cloud.firestore {
     }
     // Admin-only notes about a Ranger, keyed by lowercase email (the roster itself is readable by every Ranger)
     match /rangers_roster_notes/{email} { allow read, write: if isRangerAdmin(); }
+    // Incidents. The document ID is the incident number (WSP-GC-2026-0100).
+    match /rangers_incidents/{id} {
+      allow read: if isRanger() || isRangerAdmin();
+      // A Ranger files a report as themselves, always starting at "pending" with one history entry
+      allow create: if isRanger()
+        && request.resource.data.incidentId == id
+        && request.resource.data.reportedBy.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.statusHistory.size() == 1;
+      // The record only grows: history and evidence can be added to, never shortened,
+      // and the number, series, reporter and creation time can never change.
+      allow update: if (isRanger() || isRangerAdmin())
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['incidentId','series','reportedBy','createdAt'])
+        && request.resource.data.statusHistory.size() >= resource.data.statusHistory.size()
+        && request.resource.data.media.size() >= resource.data.media.size();
+      allow delete: if isRangerAdmin();
+    }
+    // One counter per series (GC, RD, RL) holding the next number to issue. Numbering starts
+    // at 100, so the first write must be 101; after that it may only go up by one.
+    match /rangers_counters/{series} {
+      allow read: if isRanger() || isRangerAdmin();
+      allow create: if isRanger() && series in ['GC','RD','RL']
+        && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next == 101;
+      allow update: if isRanger()
+        && request.resource.data.keys().hasOnly(['next'])
+        && request.resource.data.next == resource.data.next + 1;
+      allow delete: if false;
+    }
   }
 }

@@ -7,10 +7,12 @@ export const MODULES = [
   {
     id: 'rangers',
     name: 'Rangers',
-    blurb: 'Who is on-line, and the Ranger roster',
+    blurb: 'Report damage, track incidents, see who is on-line',
     access: rangersAccess,
     tabs: (a) => [
       { id: 'board', label: 'Board' },
+      { id: 'incidents', label: 'Incidents' },
+      { id: 'report', label: 'Report' },
       ...(a.isAdmin ? [{ id: 'users', label: 'Users' }] : []),
     ],
     load: () => import('./rangers/index.js'),
